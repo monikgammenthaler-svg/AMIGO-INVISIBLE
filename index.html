@@ -310,7 +310,7 @@ async function doDraw(){const n=names();const err=$("err");err.hidden=true;
  const map=draw(n,blocked,$("noPairs").checked);
  if(!map){err.textContent="Con esas excepciones no hay forma de sortear. Sacá alguna y probá de nuevo"+($("noPairs").checked?", o desmarcá «Evitar que dos se regalen mutuamente».":".");err.hidden=false;return}
  const ev=$("ev").value.trim()||"Amigo invisible",amt=$("amt").value.trim(),date=$("date").value;
- const xid=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+ const xid=Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
  const links=n.map((g,i)=>({g,url:base+"#"+encode({e:ev,g,r:map[g],m:amt,f:date,x:xid,i})}));
  const group=base+"#"+encode({e:ev,m:amt,f:date,a:n.map(g=>[g,map[g]]),x:xid},"g");
  const data={at:Date.now(),links,group,xid};$("draw").disabled=true;
