@@ -223,13 +223,14 @@ button:hover,.btn:hover{background:#fbefd2}
       <div class="panel">
         <div class="ph"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="url(#goldv)" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/><path d="M3 21 21 3" stroke="#fff"/></svg><h2>3. Excepciones (opcional)</h2></div>
         <div class="pb">
-        <p class="hint" style="margin-top:0">Parejas o personas que no deberían regalarse entre sí. Vale para los dos lados.</p>
+        <p class="hint" style="margin-top:0">Personas que no deberían regalarse. Elegí si vale para los dos lados (por ejemplo, parejas) o para uno solo.</p>
         <div class="row3">
-          <div><label for="exA">Persona</label><select id="exA"></select></div>
-          <div><label for="exB">No le toca con</label><select id="exB"></select></div>
+          <div><label for="exA">A esta persona</label><select id="exA"></select></div>
+          <div><label for="exB">no le puede tocar</label><select id="exB"></select></div>
           <button type="button" id="addEx">Agregar</button>
         </div>
         <div class="chips" id="exList"></div>
+        <div class="dirs" role="radiogroup" aria-label="Dirección"><label class="check" style="margin-top:10px"><input type="radio" name="exdir" id="dirBoth" checked> Para los dos lados <span class="small">(ninguno le regala al otro)</span></label><label class="check" style="margin-top:6px"><input type="radio" name="exdir" id="dirOne"> Solo para un lado <span class="small">(el otro sí le puede regalar)</span></label></div>
         <label class="check"><input type="checkbox" id="noPairs" checked> Evitar que dos se regalen mutuamente</label>
         </div>
       </div>
@@ -295,7 +296,7 @@ let ex=[];
 function names(){const seen=new Set();return $("names").value.split(/[\n,;\t]+/).map(s=>s.replace(/^\s*(\d+[.)-]?|[-*•·])\s*/,"").trim()).filter(s=>{const k=s.toLowerCase();if(!s||seen.has(k))return false;seen.add(k);return true})}
 function save(){store.set("ai-cgm",{ev:$("ev").value,amt:$("amt").value,date:$("date").value,names:$("names").value,ex,noPairs:$("noPairs").checked,base:$("base").value})}
 function renderNames(){const n=names();$("count").textContent=n.length+" participantes"+(n.length<3?" (hacen falta al menos 3)":"");const opts=n.map(x=>`<option>${esc(x)}</option>`).join("");$("exA").innerHTML=opts;$("exB").innerHTML=opts;if(n.length>1)$("exB").selectedIndex=1;ex=ex.filter(([a,b])=>n.includes(a)&&n.includes(b));renderEx();$("sampleNote").hidden=$("names").value.trim()!==SAMPLE.join("\n")}
-function renderEx(){$("exList").innerHTML=ex.map(([a,b],i)=>`<span class="chip">${esc(a)} ↔ ${esc(b)} <button type="button" data-i="${i}" aria-label="Quitar">Quitar</button></span>`).join("")}
+function renderEx(){$("exList").innerHTML=ex.map(([a,b,d],i)=>`<span class="chip">${d==="one"?`A ${esc(a)} no le toca ${esc(b)}`:`${esc(a)} ↔ ${esc(b)}`} <button type="button" data-i="${i}" aria-label="Quitar">Quitar</button></span>`).join("")}
 
 /* draw: random shuffles until one respects every rule */
 function draw(n,blocked,noPairs){const bad=(g,r)=>g===r||blocked.has(g+"\u0000"+r);for(let t=0;t<20000;t++){const r=n.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}let ok=true;const map={};for(let i=0;i<n.length;i++){if(bad(n[i],r[i])){ok=false;break}map[n[i]]=r[i]}if(!ok)continue;if(noPairs&&n.length>2&&n.some(g=>map[map[g]]===g))continue;return map}return null}
@@ -305,7 +306,7 @@ function fmtDate(d){if(!d)return "";const [y,m,dd]=d.split("-").map(Number);cons
 function doDraw(){const n=names();const err=$("err");err.hidden=true;
  if(n.length<3){err.textContent="Cargá al menos 3 nombres.";err.hidden=false;return}
  let base=$("base").value.trim().split("#")[0];if(!/^https?:\/\//.test(base)){err.textContent="Falta el link de esta página (paso 4).";err.hidden=false;return}
- const blocked=new Set();ex.forEach(([a,b])=>{blocked.add(a+"\u0000"+b);blocked.add(b+"\u0000"+a)});
+ const blocked=new Set();ex.forEach(([a,b,d])=>{blocked.add(a+"\u0000"+b);if(d!=="one")blocked.add(b+"\u0000"+a)});
  const map=draw(n,blocked,$("noPairs").checked);
  if(!map){err.textContent="Con esas excepciones no hay forma de sortear. Sacá alguna y probá de nuevo"+($("noPairs").checked?", o desmarcá «Evitar que dos se regalen mutuamente».":".");err.hidden=false;return}
  const ev=$("ev").value.trim()||"Amigo invisible",amt=$("amt").value.trim(),date=$("date").value;
@@ -392,7 +393,7 @@ renderNames();renderLinks(store.get("ai-cgm-links"));
 ["ev","amt","date","base","noPairs"].forEach(id=>$(id).addEventListener("change",save));
 $("names").addEventListener("input",()=>{renderNames();save()});
 $("clearNames").onclick=()=>{$("names").value="";renderNames();save();$("names").focus()};
-$("addEx").onclick=()=>{const a=$("exA").value,b=$("exB").value;if(!a||!b||a===b)return;if(!ex.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a)))ex.push([a,b]);renderEx();save()};
+$("addEx").onclick=()=>{const a=$("exA").value,b=$("exB").value;if(!a||!b||a===b)return;const one=$("dirOne").checked;ex=ex.filter(([x,y])=>!((x===a&&y===b)||(x===b&&y===a&&!one)));if(!ex.some(([x,y,d])=>x===b&&y===a&&d!=="one"))ex.push(one?[a,b,"one"]:[a,b]);renderEx();save()};
 $("exList").onclick=e=>{const i=e.target.dataset.i;if(i!=null){ex.splice(+i,1);renderEx();save()}};
 $("draw").onclick=doDraw;
 addEventListener("hashchange",route);route();
