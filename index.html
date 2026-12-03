@@ -278,7 +278,7 @@ button:hover,.btn:hover{background:#fbefd2}
 {
 const $=id=>document.getElementById(id);
 const BASE=location.origin+location.pathname;
-const DB="";/* Firebase Realtime Database URL; empty = sin seguimiento */
+const DB="https://amigo-invisible-53e10-default-rtdb.firebaseio.com";/* Firebase Realtime Database URL; empty = sin seguimiento */
 async function dbGet(id){if(!DB||!id)return null;try{const r=await fetch(DB+"/sorteos/"+id+".json",{cache:"no-store"});return r.ok?((await r.json())||{}):null}catch(e){return null}}
 async function dbPut(id,i){if(!DB||!id||i==null)return;try{await fetch(DB+"/sorteos/"+id+"/p"+i+".json",{method:"PUT",body:JSON.stringify(Date.now())})}catch(e){}}
 const SAMPLE=["Ana","Bruno","Carla","Diego","Florencia","Martín","Sofía","Valentina"];
