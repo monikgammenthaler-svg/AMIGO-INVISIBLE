@@ -303,7 +303,7 @@ function draw(n,blocked,noPairs){const bad=(g,r)=>g===r||blocked.has(g+"\u0000"+
 
 function fmtDate(d){if(!d)return "";const [y,m,dd]=d.split("-").map(Number);const dt=new Date(y,m-1,dd);return dt.toLocaleDateString("es-UY",{weekday:"long",day:"numeric",month:"long"})}
 
-function doDraw(){const n=names();const err=$("err");err.hidden=true;
+async function doDraw(){const n=names();const err=$("err");err.hidden=true;
  if(n.length<3){err.textContent="Cargá al menos 3 nombres.";err.hidden=false;return}
  let base=$("base").value.trim().split("#")[0];if(!/^https?:\/\//.test(base)){err.textContent="Falta el link de esta página (paso 4).";err.hidden=false;return}
  const blocked=new Set();ex.forEach(([a,b,d])=>{blocked.add(a+"\u0000"+b);if(d!=="one")blocked.add(b+"\u0000"+a)});
@@ -313,14 +313,16 @@ function doDraw(){const n=names();const err=$("err");err.hidden=true;
  const xid=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
  const links=n.map((g,i)=>({g,url:base+"#"+encode({e:ev,g,r:map[g],m:amt,f:date,x:xid,i})}));
  const group=base+"#"+encode({e:ev,m:amt,f:date,a:n.map(g=>[g,map[g]]),x:xid},"g");
- const data={at:Date.now(),links,group,xid};store.set("ai-cgm-links",data);save();view="menu";renderLinks(data)}
+ const data={at:Date.now(),links,group,xid};$("draw").disabled=true;
+ if(DB){try{const r=await fetch(DB+"/sorteos/"+xid+"/d.json",{method:"PUT",body:JSON.stringify(group.split("#")[1])});if(r.ok){data.longGroup=group;data.group=base+"#s-"+xid;data.links=links.map((l,i)=>({g:l.g,url:base+"#s-"+xid+"-"+i}))}}catch(e){}}
+ $("draw").disabled=false;store.set("ai-cgm-links",data);save();view="menu";renderLinks(data)}
 
 function msg(p){return `Hola ${p.g}! Ya está el sorteo de ${$("ev").value.trim()||"amigo invisible"}. Abrí este link para ver a quién le regalás (es solo para vos, no lo reenvíes): ${p.url}`}
 function gmsg(u){return `¡Ya está el sorteo de ${$("ev").value.trim()||"amigo invisible"}! Entrá a este link, tocá tu nombre y vas a ver a quién le regalás. Tocá solo el tuyo 😉: ${u}`}
 let view="menu";
 function copyText(t,btn,label){const done=ok=>{btn.querySelector(".lbl").textContent=ok?"¡Copiado!":"No se pudo copiar, mantené apretado el link de abajo";setTimeout(()=>btn.querySelector(".lbl").textContent=label,2200)};try{navigator.clipboard.writeText(t).then(()=>done(true),()=>done(false))}catch(e){done(false)}}
 const ICON={wa:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1faa59" stroke-width="2"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2 2.5 4.3 5 5l1.2-1.2-1.8-.9-.8.8c-1-.4-2-1.4-2.4-2.4l.8-.8-.9-1.8z" fill="#1faa59" stroke="none"/></svg>',mail:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0b2a6b" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',link:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#5b6b8c" stroke-width="2"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',gift:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#c99410" stroke-width="2"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6-.5 6-1.5S14 4 12 8"/></svg>',print:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1d4ed8" stroke-width="2"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/></svg>'};
-function pairsOf(data){const h=data.group.slice(data.group.indexOf("#")+1);const d=decode(h);return d&&d.a?d.a:[]}
+function pairsOf(data){const G=data.longGroup||data.group;const h=G.slice(G.indexOf("#")+1);const d=decode(h);return d&&d.a?d.a:[]}
 function renderLinks(data){if(!data||!data.links){$("out").innerHTML=`<p class="empty" style="margin-top:16px">Cuando sortees, acá aparecen las opciones para mandar el sorteo.</p>`;$("draw").textContent="Hacer el sorteo";return}
  const when=new Date(data.at).toLocaleString("es-UY",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});const ev=$("ev").value.trim()||"Amigo invisible";
  const foot=`<div class="admfoot"><button type="button" data-act="new">Nuevo</button><button type="button" data-act="redo">Repetir sorteo</button><button type="button" data-act="del">Eliminar sorteo</button></div><div id="confirm" hidden></div>`;
@@ -360,12 +362,12 @@ function adm(a,data){
  const c=$("confirm");const txt=a==="new"?"¿Empezar uno nuevo? Se borran los nombres y el sorteo actual.":"¿Eliminar el sorteo? Los links que ya mandaste van a seguir funcionando, pero acá desaparecen.";
  c.innerHTML=`<p style="margin:0 0 8px">${txt}</p><button type="button" id="cYes" class="danger">Sí, ${a==="new"?"empezar de nuevo":"eliminar"}</button> <button type="button" id="cNo">Cancelar</button>`;c.hidden=false;
  $("cNo").onclick=()=>c.hidden=true;
- $("cYes").onclick=()=>{try{localStorage.removeItem("ai-cgm-links")}catch(e){}view="menu";if(a==="new"){$("names").value="";$("amt").value="";$("date").value="";ex=[];renderNames();save()}renderLinks(null)}}
+ $("cYes").onclick=()=>{if(DB&&data.xid)fetch(DB+"/sorteos/"+data.xid+".json",{method:"DELETE"}).catch(()=>{});try{localStorage.removeItem("ai-cgm-links")}catch(e){}view="menu";if(a==="new"){$("names").value="";$("amt").value="";$("date").value="";ex=[];renderNames();save()}renderLinks(null)}}
 
 /* participant view */
 function showTag(d){$("org").hidden=true;$("view").hidden=false;const facts=[d.m?`Monto: ${esc(d.m)}`:"",d.f?esc(fmtDate(d.f)):""].filter(Boolean).map(x=>`<span>${x}</span>`).join("");
  $("tag").innerHTML=`<p class="hi">Hola <b>${esc(d.g)}</b>, en ${esc(d.e)} te toca regalarle a</p><button type="button" class="cover" id="open">Tocá para ver el nombre</button><p class="tagname" id="who" hidden>${esc(d.r)}</p>${facts?`<div class="facts">${facts}</div>`:""}<p class="foot">Es secreto: no se lo cuentes a nadie. 🤫</p>`;
- $("open").onclick=()=>{$("open").hidden=true;const w=$("who");w.hidden=false;w.classList.add("show");if(d.x&&d.i!=null&&location.hash.indexOf("#t-")===0)dbPut(d.x,d.i)}}
+ $("open").onclick=()=>{$("open").hidden=true;const w=$("who");w.hidden=false;w.classList.add("show");if(d.x&&d.i!=null&&(location.hash.indexOf("#t-")===0||/^#s-[0-9a-z]+-\d+$/.test(location.hash)))dbPut(d.x,d.i)}}
 const lockKey=()=>"ai-lock-"+(decodeURIComponent(location.hash.slice(1)).split("-")[1]||"");
 function lockedNote(g){const p=$("tag").querySelector(".foot");if(p)p.insertAdjacentHTML("afterend",`<p class="foot" style="margin-top:10px;background:#fbf0d6;border-radius:12px;padding:10px 12px;color:#0f2354">En este dispositivo ya se eligió a <b>${esc(g)}</b>, así que no se puede abrir otro nombre. Si no sos vos, pedile a quien organiza tu link personal.</p>`)}
 function showList(d){$("org").hidden=true;$("view").hidden=false;
@@ -382,7 +384,12 @@ function confirmMe(d,g,r,i){$("tag").innerHTML=`<p class="hi">¿Seguro que sos <
   store.set(lockKey(),g);showTag({e:d.e,g,r,m:d.m,f:d.f})};$("back").onclick=()=>showList(d)}
 function showBad(){$("org").hidden=true;$("view").hidden=false;$("tag").innerHTML=`<p class="hi">Este link no funciona.</p><p class="foot">Puede que se haya copiado incompleto. Pedile a quien organiza que te lo mande de nuevo.</p>`}
 
-function route(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith("g-")){const d=decode(h);d&&Array.isArray(d.a)?showList(d):showBad()}else if(h.startsWith("t-")){const d=decode(h);d&&d.g&&d.r?showTag(d):showBad()}else{$("org").hidden=false;$("view").hidden=true}}
+async function routeShort(h){const m=/^s-([0-9a-z]+)(?:-(\d+))?$/.exec(h);if(!m){showBad();return}
+ $("org").hidden=true;$("view").hidden=false;$("tag").innerHTML=`<p class="hi">Abriendo el sorteo…</p>`;
+ let raw=null;try{const r=await fetch(DB+"/sorteos/"+m[1]+"/d.json",{cache:"no-store"});raw=r.ok?await r.json():null}catch(e){}
+ const d=raw?decode(raw):null;if(!d||!Array.isArray(d.a)){showBad();return}
+ if(m[2]!=null){const p=d.a[+m[2]];if(!p){showBad();return}showTag({e:d.e,g:p[0],r:p[1],m:d.m,f:d.f,x:d.x,i:+m[2]})}else showList(d)}
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith("s-")){routeShort(h);return}if(h.startsWith("g-")){const d=decode(h);d&&Array.isArray(d.a)?showList(d):showBad()}else if(h.startsWith("t-")){const d=decode(h);d&&d.g&&d.r?showTag(d):showBad()}else{$("org").hidden=false;$("view").hidden=true}}
 
 /* boot */
 const s=store.get("ai-cgm");
